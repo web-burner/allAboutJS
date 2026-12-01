@@ -2364,4 +2364,225 @@ demo copy
     2. store token 
     3. send to backend 
     4. verify token and user
+
+<!-- Module 58: Recap JWT with Smart-Deals Bids & Interceptor -->
+<!-- 58-1 Setup Existing Project & Recap Axios -->
+602. recap axios 
+    1. get the project from programming hero 
+    2. npm i [to install existence tools]
+    3. install axios [npm i axios]
+    4.  load data using axios [if i use axios i don't have to convert the res to json]
+    5. get the data from [data.data]
+
+<!-- 58-2 Explore Post API Using Axios Js And Created UseAuth Custom Hook -->
+
+603. 
+    1. axios.post('http://localhost:3500/products',newProduct)
+      .then((data) => {
+        console.log(data)
+        if(data.data.insertedId){
+          Swal.fire({
+            position: 'center',
+            icon: 'success',
+            title: 'Product created Successfully',
+            showConfirmButton: false,
+            timer: 1500
+          })
+          newProduct._id = data.data.insertedId
+          setProducts([...products, newProduct]);
+        setLoading(false)
+        }
+      })
+
+    2. create a custom hook for authContext 
+        import { use } from "react";
+        import { AuthContext } from "../app/providers/AuthContext";
+
+        const useAuth = () => {
+            const authInfo = use(AuthContext)
+            return authInfo;
+        };
+
+        export default useAuth;
+
+<!-- 58-3 Create UseAxios Hook -->
+<!-- 58-4 Created Interceptor To Set Headers To Every Request -->
+604. use a axios instance to take the common url in hook that no need to write every time 
+
+    1. create a baseUrl 
+      const axiosInstance = axios.create({
+        baseURL: 'common url'
+      })
+
+    2. declare an axios hook 
+      const useAxios = ()=>{
+        return axiosInstance;
+      }
+
+      export default useAxios 
+
+    3. to use axios instance 
+      import axiosInstance = useAxios()
+
+      axiosInstance.post('/products',newProduct).then(data => console.log(data))
+
+      here declare the url like router path
     
+    4. now hove to secure the api that anyone can't push any fake data in database
+      declare the token in a central place that can use every time without declare a header every time 
+      declare a hook 
+      const axiosInstance = axios.create({baseURL: 'COMMON URL'})
+      const useAxiosSecure = ()=>{
+
+        return axiosInstance ;
+      }
+      export default useAxiosSecure;
+
+    5. interceptors > you can intercept requests or responses before they are handled by then or catch 
+
+    const axiosInstance = axios.create({baseURL: 'COMMON URL'})
+      const useAxiosSecure = ()=>{
+        <!-- call useAuth context hook to get the user info -->
+        const {user} = useAuth()
+
+        axiosInstance.interceptors.request.use((config)=>{
+      <!-- here i will the user access token as headers -->
+          config.headers.authorization = `bearer ${user.accessToken`}
+          console.log(config)
+          return config;
+        })
+        return axiosInstance ;
+      }
+      export default useAxiosSecure;
+
+      <!-- recap  -->
+      1. declare instance [baseURL]
+      2. declare the hook and return the instance
+      3. declare interceptor and take a callback function in the use() and take a parameter called config
+      4. get the user info from auth context 
+      5. set user access Token in config.headers.authorization
+      then return the config from interceptor 
+      6. use post api in client side [axiosSecure.post]
+      
+        import axios from "axios";
+        import useAuth from "./useAuth";
+
+        const instance = axios.create({
+          baseURL: "http://localhost:3500",
+        });
+
+        const useAxiosSecure = () => {
+          const { user } = useAuth();
+          instance.interceptors.request.use((config) => {
+            config.headers.authorization = `Bearer ${user.accessToken}`;
+            return config;
+          });
+
+          return instance;
+        };
+
+        export default useAxiosSecure;
+
+
+<!-- 58-5 (Recap) Firebase Token Verification Recap -->
+<!-- 58-6 (Recap) Check Unauthorized Access Of Data -->
+605. every time when i will go another route like state reload then interceptor will call every time i can stop it with useEffect with mount and unmount 
+
+same as auth observer
+
+<!-- request interceptor  -->
+const axiosInstance = axios.create({
+  baseURL: "http://localhost:3500",
+});
+
+const useAxiosSecure = () => {
+  const { user } = useAuth();
+  useEffect(() => {
+    const requestInstance = axiosInstance.interceptors.request.use((config) => {
+      if (user.accessToken) {
+        config.headers.authorization = `Bearer ${user.accessToken}`;
+        return config;
+      }
+    });
+    return () => axiosInstance.interceptors.request.eject(requestInstance);
+  }, [user]);
+  
+  return axiosInstance;
+};
+
+export default useAxiosSecure;
+
+
+<!-- 58-7 Response Interceptor Handle 401 And 403 To Logout User For Bad Request -->
+
+606. then unmount the response interceptor same as request in the same useEffect based on status code (401,403)
+
+const useAxiosSecure = () => {
+  const { user, sinOutUser } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const requestInstance = axiosInstance.interceptors.request.use((config) => {
+      if (user.accessToken) {
+        config.headers.authorization = `Bearer ${user.accessToken}`;
+        return config;
+      }
+    });
+
+    // Response interceptors
+
+    const responseInstance = axiosInstance.interceptors.response.use(
+      (res) => {
+        return res;
+      },
+      (err) => {
+        console.log(err.status);
+        const status = err.status;
+        if (status === 401 || status === 403) {
+          console.log("logged out user for bad intention");
+          sinOutUser().then(() => {
+            // navigate user to login page
+            navigate("/login");
+          });
+        }
+      },
+    );
+
+    return () => {
+      axiosInstance.interceptors.request.eject(requestInstance);
+      axiosInstance.interceptors.request.eject(responseInstance);
+    };
+  }, [user]);
+
+  return axiosInstance;
+};
+
+export default useAxiosSecure;
+
+
+
+<!-- 58-8 Server Deployment To Vercel -->
+607. server deployment 
+    1. sign up in vercel 
+    2. comment client.close and ping 
+    3. create a json file vercel.json
+    4. add ip address after deploy ip address 
+    5. declare a file encode.js to encode admin key json file 
+    // encode.js
+        const fs = require("fs");
+        const key = fs.readFileSync("./smart-deals-practice-3f9bd-firebase-adminsdk-fbsvc-0aff1011ab.json", "utf8");
+        const base64 = Buffer.from(key).toString("base64");
+        console.log(base64);
+    6. then set in .env file firebase_service_key [FIREBASE_SERVICE_KEY]
+    7. now get the key from base64 to utf8
+
+    const decoded = Buffer.from(process.env.FB_SERVICE_KEY, "base64").toString("utf8");
+    const serviceAccount = JSON.parse(decoded);
+    8. now deploy to vercel 
+      1. npm i -g vercel 
+      2. vercel login [login in browser]
+      3. vercel --prod > yes > yes> no> set project name > no > no > no > deploy
+      4. go to settings > environment variable > import.env > select env file then save then redeploy 
+      5. domain is server link and replace localPort in project 
+      6. now can use to fetch 
+      7. firebase init 
+      8. hosting  > dist> npm run build >firebase-deploy
